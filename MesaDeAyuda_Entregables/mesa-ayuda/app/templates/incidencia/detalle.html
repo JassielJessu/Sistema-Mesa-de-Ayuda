@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge_estado, badge_prioridad, csrf %}
+{% block titulo %}{{ incidencia.ticket }}{% endblock %}
+{% block contenido %}
+{% set rol = g.usuario.rol %}
+{% set volver = {'SOLICITANTE': 'solicitante.mis_incidencias', 'TECNICO': 'tecnico.asignadas', 'COORDINADOR': 'coordinador.todas_incidencias'}[rol] %}
+
+<a href="{{ url_for(volver) }}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Volver</a>
+<div class="d-flex flex-wrap align-items-center gap-2 mt-2 mb-3">
+  <h1 class="h4 mb-0">{{ incidencia.ticket }} · {{ incidencia.titulo }}</h1>
+  {{ badge_estado(incidencia.estado) }}
+  {{ badge_prioridad(incidencia.prioridad) }}
+</div>
+
+<div class="row g-3">
+  <!-- ===================== Columna principal ===================== -->
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Datos de la incidencia</div>
+      <div class="card-body">
+        <p class="mb-3" style="white-space: pre-line">{{ incidencia.descripcion }}</p>
+        <dl class="row small mb-0">
+          <dt class="col-sm-4">Categoría</dt><dd class="col-sm-8">{{ incidencia.categoria }}</dd>
+          <dt class="col-sm-4">Solicitante</dt><dd class="col-sm-8">{{ incidencia.solicitante }}</dd>
+          <dt class="col-sm-4">Equipo / ubicación</dt>
+          <dd class="col-sm-8">{% if incidencia.equipo %}{{ incidencia.equipo }} — {{ incidencia.ubicacion }}{% else %}—{% endif %}</dd>
+          <dt class="col-sm-4">Técnico asignado</dt>
+          <dd class="col-sm-8">{{ vigente.tecnico if vigente else 'Sin asignar' }}
+            {% if vigente and vigente.fecha_inicio_atencion %}<span class="text-muted">(atención iniciada {{ vigente.fecha_inicio_atencion|fecha }})</span>{% endif %}</dd>
+          <dt class="col-sm-4">Registrada</dt><dd class="col-sm-8">{{ incidencia.fecha_registro|fecha }}</dd>
+          <dt class="col-sm-4">Clasificada</dt><dd class="col-sm-8">{{ incidencia.fecha_clasificacion|fecha }}</dd>
+          <dt class="col-sm-4">Cerrada</dt><dd class="col-sm-8">{{ incidencia.fecha_cierre|fecha }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Soluciones registradas</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead class="table-light"><tr><th>#</th><th>Técnico</th><th>Solución</th><th>Estado</th><th>Comentario del solicitante</th></tr></thead>
+          <tbody>
+            {% for s in soluciones %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ s.tecnico }}<div class="small text-muted">{{ s.fecha_registro|fecha }}</div></td>
+                <td>{{ s.descripcion }}</td>
+                <td><span class="badge bg-{{ {'PENDIENTE': 'warning text-dark', 'ACEPTADA': 'success', 'RECHAZADA': 'danger'}[s.estado] }}">{{ s.estado|capitalize }}</span></td>
+                <td>{{ s.comentario_solicitante or '—' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-muted px-3">Todavía no hay soluciones.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Asignaciones</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead class="table-light"><tr><th>Tipo</th><th>Técnico</th><th>Por</th><th>Desde</th><th>Hasta</th><th>Motivo</th></tr></thead>
+          <tbody>
+            {% for a in asignaciones %}
+              <tr {% if a.vigente %}class="table-primary"{% endif %}>
+                <td>{{ a.tipo|capitalize }}{% if a.vigente %} <span class="badge bg-primary">vigente</span>{% endif %}</td>
+                <td>{{ a.tecnico }}</td>
+                <td>{{ a.asignado_por }}</td>
+                <td>{{ a.fecha_asignacion|fecha }}</td>
+                <td>{{ a.fecha_fin|fecha }}</td>
+                <td>{{ a.motivo or '—' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-muted px-3">Sin asignaciones (RN-07: la incidencia puede existir sin técnico).</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">Historial de cambios</div>
+      <ul class="list-group list-group-flush historial">
+        {% for h in historial %}
+          <li class="list-group-item small">
+            <span class="text-muted">{{ h.fecha_hora|fecha }}</span>
+            <span class="badge bg-light text-dark border ms-1">{{ h.accion }}</span>
+            <strong class="ms-1">{{ h.actor }}</strong> — {{ h.detalle }}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- ===================== Acciones según rol ===================== -->
+  <div class="col-lg-4">
+    <div class="card border-primary sticky-lg-top" style="top: 1rem">
+      <div class="card-header bg-primary text-white fw-semibold"><i class="bi bi-lightning"></i> Acciones</div>
+      <div class="card-body">
+
+      {# ---------- SOLICITANTE ---------- #}
+      {% if rol == 'SOLICITANTE' %}
+        {% if es_duenio and incidencia.estado == 'RESUELTA' and pendiente %}
+          <p class="small text-muted mb-1">Solución propuesta por {{ pendiente.tecnico }}:</p>
+          <div class="alert alert-warning small">{{ pendiente.descripcion }}</div>
+          <form method="post" action="{{ url_for('solicitante.confirmar_solucion') }}" class="mb-3">
+            {{ csrf() }}
+            <input type="hidden" name="incidencia_id" value="{{ incidencia.id }}">
+            <button class="btn btn-success w-100" type="submit"><i class="bi bi-check-circle"></i> Aceptar solución</button>
+          </form>
+          <form method="post" action="{{ url_for('solicitante.rechazar_solucion') }}">
+            {{ csrf() }}
+            <input type="hidden" name="incidencia_id" value="{{ incidencia.id }}">
+            <label for="comentario" class="form-label small">¿Sigue el problema? Explique qué falta <span class="text-danger">*</span></label>
+            <textarea class="form-control form-control-sm mb-2" id="comentario" name="comentario" rows="3" required></textarea>
+            <button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-x-circle"></i> Rechazar solución</button>
+          </form>
+        {% elif incidencia.estado == 'CERRADA' %}
+          <p class="mb-0 small">La incidencia está cerrada. Si el problema vuelve, registre una nueva incidencia o comuníquese con el coordinador.</p>
+        {% else %}
+          <p class="mb-0 small">Su incidencia está <strong>{{ ETIQUETA_ESTADO[incidencia.estado][0]|lower }}</strong>. Le avisaremos aquí cuando haya una solución para revisar.</p>
+        {% endif %}
+
+      {# ---------- TÉCNICO ---------- #}
+      {% elif rol == 'TECNICO' %}
+        {% if es_tecnico_vigente and incidencia.estado == 'EN_PROCESO' %}
+          {% if not vigente.fecha_inicio_atencion %}
+            <form method="post" action="{{ url_for('tecnico.atender', incidencia_id=incidencia.id) }}" class="mb-3">
+              {{ csrf() }}
+              <button class="btn btn-outline-primary w-100" type="submit"><i class="bi bi-play-circle"></i> Iniciar atención</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('tecnico.registrar_solucion') }}" class="mb-4">
+            {{ csrf() }}
+            <input type="hidden" name="incidencia_id" value="{{ incidencia.id }}">
+            <label for="descripcion" class="form-label small fw-semibold">Registrar solución</label>
+            <textarea class="form-control form-control-sm mb-2" id="descripcion" name="descripcion" rows="4" minlength="10" required
+                      placeholder="¿Qué se hizo para resolverlo?"></textarea>
+            <button class="btn btn-success w-100" type="submit"><i class="bi bi-check2-square"></i> Enviar solución</button>
+          </form>
+          <form method="post" action="{{ url_for('tecnico.escalar') }}">
+            {{ csrf() }}
+            <input type="hidden" name="incidencia_id" value="{{ incidencia.id }}">
+            <label class="form-label small fw-semibold" for="tecnico_destino_id">Escalar a otro técnico</label>
+            <select class="form-select form-select-sm mb-2" id="tecnico_destino_id" name="tecnico_destino_id" required>
+              <option value="">Seleccione…</option>
+              {% for t in tecnicos_escalar %}<option value="{{ t.id }}">{{ t.nombre_completo }}</option>{% endfor %}
+            </select>
+            <textarea class="form-control form-control-sm mb-2" name="motivo" rows="2" required placeholder="Motivo del escalamiento" aria-label="Motivo"></textarea>
+            <button class="btn btn-outline-warning w-100" type="submit"><i class="bi bi-arrow-up-right-circle"></i> Escalar</button>
+          </form>
+        {% elif es_tecnico_vigente and incidencia.estado == 'RESUELTA' %}
+          <p class="mb-0 small">Solución enviada. Esperando la confirmación del solicitante.</p>
+        {% else %}
+          <p class="mb-0 small">Usted no es el técnico responsable vigente de esta incidencia; solo puede consultarla.</p>
+        {% endif %}
+
+      {# ---------- COORDINADOR ---------- #}
+      {% elif rol == 'COORDINADOR' %}
+        {% if incidencia.estado == 'REGISTRADA' %}
+          <form method="post" action="{{ url_for('coordinador.clasificar') }}" class="mb-4">
+            {{ csrf() }}
+            <input type="hidden" name="incidencia_id" value="{{ incidencia.id }}">
+            <label class="form-label small fw-semibold" for="categoria_id">{{ 'Reclasificar' if incidencia.fecha_clasificacion else 'Clasificar y priorizar' }}</label>
+            <select class="form-select form-select-sm mb-2" id="categoria_id" name="categoria_id" required>
+              {% for c in categorias %}<option value="{{ c.id }}" {% if c.id == incidencia.categoria_id %}selected{% endif %}>{{ c.ruta }}</option>{% endfor %}
+            </select>
+            <select class="form-select form-select-sm mb-2" name="prioridad_id" required aria-label="Prioridad">
+              {% for p in prioridades %}<option value="{{ p.id }}" {% if p.id == incidencia.prioridad_id %}selected{% endif %}>{{ p.nombre }} (SLA {{ p.sla_horas }} h)</option>{% endfor %}
+            </select>
+            <button class="btn btn-primary w-100" type="submit">Guardar clasificación</button>
+          </form>
+        {% endif %}
+
+        {% if (incidencia.estado == 'REGISTRADA' and incidencia.fecha_clasificacion) or incidencia.estado in ('REABIERTA', 'EN_PROCESO') %}
+          <form method="post" action="{{ url_for('coordinador.asignar') }}" class="mb-3">
+            {{ csrf() }}
+            <input type="hidden" name="incidencia_id" value="{{ incidencia.id }}">
+            <label class="form-label small fw-semibold" for="tecnico_id">{{ 'Reasignar técnico' if vigente else 'Asignar técnico' }}</label>
+            <select class="form-select form-select-sm mb-2" id="tecnico_id" name="tecnico_id" required>
+              <option value="">Seleccione…</option>
+              {% for t in tecnicos %}
+                {% if not vigente or t.id != vigente.tecnico_id %}<option value="{{ t.id }}">{{ t.nombre_completo }} ({{ t.carga }} abiertas)</option>{% endif %}
+              {% endfor %}
+            </select>
+            <button class="btn btn-primary w-100" type="submit">{{ 'Reasignar' if vigente else 'Asignar' }}</button>
+          </form>
+        {% elif incidencia.estado == 'REGISTRADA' %}
+          <p class="small text-muted">Clasifique la incidencia para poder asignarla.</p>
+        {% endif %}
+
+        {% if incidencia.estado == 'CERRADA' %}
+          <form method="post" action="{{ url_for('coordinador.reabrir', incidencia_id=incidencia.id) }}">
+            {{ csrf() }}
+            <label class="form-label small fw-semibold" for="motivo">Reabrir incidencia</label>
+            <textarea class="form-control form-control-sm mb-2" id="motivo" name="motivo" rows="2" required placeholder="Motivo de la reapertura"></textarea>
+            <button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Reabrir</button>
+          </form>
+        {% elif incidencia.estado == 'RESUELTA' %}
+          <p class="mb-0 small">Esperando la confirmación del solicitante.</p>
+        {% endif %}
+      {% endif %}
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

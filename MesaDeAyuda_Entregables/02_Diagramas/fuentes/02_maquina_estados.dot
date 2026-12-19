@@ -1,0 +1,54 @@
+// Máquina de estados de la Incidencia (coincide con la tabla "transiciones" de BASE_DATOS.sql)
+// Generar: dot -Tpng -Gdpi=200 02_maquina_estados.dot -o ../02_maquina_estados.png
+digraph MaquinaEstados {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=1.1, ranksep=0.75, pad=0.35, bgcolor=white,
+         label=<<B>Máquina de estados de la Incidencia</B><BR/><FONT POINT-SIZE="10">Etiqueta de cada transición:  evento [condición] / rol que la dispara</FONT>>,
+         labelloc=t, fontsize=15];
+  node  [fontname="DejaVu Sans", fontsize=11, shape=plaintext];
+  edge  [fontname="DejaVu Sans", fontsize=10, color="#1f3a5f", arrowsize=0.9, penwidth=1.3];
+
+  inicio [shape=circle, style=filled, fillcolor=black, label="", width=0.22, fixedsize=true];
+
+  REGISTRADA [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" STYLE="ROUNDED" BGCOLOR="#eef3fa" COLOR="#1f3a5f">
+      <TR><TD><B>REGISTRADA</B></TD></TR><HR/>
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">clasificación / Coordinador</FONT></TD></TR>
+    </TABLE>>];
+
+  EN_PROCESO [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" STYLE="ROUNDED" BGCOLOR="#eef3fa" COLOR="#1f3a5f">
+      <TR><TD><B>EN_PROCESO</B></TD></TR><HR/>
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">inicio de atención / Técnico asignado<BR ALIGN="LEFT"/>escalamiento / Técnico asignado<BR ALIGN="LEFT"/>reasignación / Coordinador<BR ALIGN="LEFT"/></FONT></TD></TR>
+    </TABLE>>];
+
+  RESUELTA [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" STYLE="ROUNDED" BGCOLOR="#fff6dd" COLOR="#1f3a5f">
+      <TR><TD><B>RESUELTA</B></TD></TR><HR/>
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">entry / solución PENDIENTE<BR ALIGN="LEFT"/>de la asignación vigente<BR ALIGN="LEFT"/></FONT></TD></TR>
+    </TABLE>>];
+
+  CERRADA [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" STYLE="ROUNDED" BGCOLOR="#e3f4e8" COLOR="#1f3a5f">
+      <TR><TD><B>CERRADA</B></TD></TR><HR/>
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">entry / fecha_cierre = ahora</FONT></TD></TR>
+    </TABLE>>];
+
+  REABIERTA [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" STYLE="ROUNDED" BGCOLOR="#fbe7e7" COLOR="#1f3a5f">
+      <TR><TD><B>REABIERTA</B></TD></TR><HR/>
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">entry / sin asignación vigente</FONT></TD></TR>
+    </TABLE>>];
+
+  inicio     -> REGISTRADA [label="Registro de incidencia\n/ Solicitante"];
+  REGISTRADA -> EN_PROCESO [label="Asignación de técnico\n[clasificada]\n/ Coordinador"];
+  EN_PROCESO -> RESUELTA   [label="Registro de solución\n[asignación vigente]\n/ Técnico asignado"];
+  RESUELTA   -> CERRADA    [label="Confirmación de solución\n/ Solicitante dueño"];
+  RESUELTA   -> EN_PROCESO [label="Rechazo de solución\n[técnico sigue vigente]\n/ Solicitante dueño", constraint=false, color="#b23b3b", fontcolor="#b23b3b"];
+  RESUELTA   -> REABIERTA  [label="Rechazo de solución sin técnico vigente\n/ Solicitante dueño", color="#b23b3b", fontcolor="#b23b3b"];
+  CERRADA    -> REABIERTA  [label="Reapertura\n/ Coordinador", color="#b23b3b", fontcolor="#b23b3b"];
+  REABIERTA  -> EN_PROCESO [label="Reasignación de técnico\n/ Coordinador"];
+
+  nota [shape=note, style=filled, fillcolor="#fffbe6", color="#999999", fontsize=9.5,
+        label="Reglas validadas por trigger:\l• Solo transiciones de la tabla transiciones.\l• CERRADA exige solución ACEPTADA de la\l   asignación vigente (RN-04).\l• Reapertura desde CERRADA: SÍ, solo Coordinador.\l"];
+  {rank=same; CERRADA; nota;}
+}

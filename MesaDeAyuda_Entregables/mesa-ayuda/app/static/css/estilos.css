@@ -1,0 +1,21 @@
+/* Estilos propios de la Mesa de Ayuda (complementan Bootstrap 5) */
+.bg-mesa {
+  background: #1f3a5f;
+}
+
+.card {
+  border-radius: 0.6rem;
+}
+
+.table > :not(caption) > * > * {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+.historial .list-group-item {
+  border-left: 3px solid #1f3a5f;
+}
+
+main {
+  min-height: calc(100vh - 140px);
+}

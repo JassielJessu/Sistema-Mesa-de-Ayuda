@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge_estado, badge_prioridad %}
+{% block titulo %}Reportes{% endblock %}
+{% block contenido %}
+<h1 class="h4 mb-3"><i class="bi bi-bar-chart"></i> Reportes de la mesa de ayuda</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card text-center h-100"><div class="card-body">
+    <div class="text-muted small">Incidencias</div><div class="fs-3 fw-semibold">{{ resumen.total }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card text-center h-100"><div class="card-body">
+    <div class="text-muted small">Cerradas</div><div class="fs-3 fw-semibold">{{ resumen.cerradas }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card text-center h-100"><div class="card-body">
+    <div class="text-muted small">Promedio de resolución</div>
+    <div class="fs-3 fw-semibold">{{ resumen.horas_promedio if resumen.horas_promedio is not none else '—' }} <small class="fs-6">h</small></div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card text-center h-100"><div class="card-body">
+    <div class="text-muted small">Cerradas dentro del SLA</div>
+    <div class="fs-3 fw-semibold">
+      {% if resumen.cerradas %}{{ (100 * resumen.dentro_sla / resumen.cerradas)|round|int }}%{% else %}—{% endif %}
+    </div></div></div></div>
+</div>
+
+{% set max_estado = (por_estado|map(attribute='total')|max) if por_estado else 1 %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header bg-white fw-semibold">Por estado</div><div class="card-body">
+      {% for f in por_estado %}
+        <div class="d-flex align-items-center mb-2">
+          <div style="width:110px">{{ badge_estado(f.estado) }}</div>
+          <div class="progress flex-fill" role="progressbar" aria-label="{{ f.estado }}" aria-valuenow="{{ f.total }}" aria-valuemin="0" aria-valuemax="{{ max_estado }}">
+            <div class="progress-bar" style="width: {{ (100 * f.total / max_estado)|round }}%"></div>
+          </div>
+          <div class="ms-2 fw-semibold" style="width:30px">{{ f.total }}</div>
+        </div>
+      {% else %}<p class="text-muted mb-0">Sin datos.</p>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header bg-white fw-semibold">Por prioridad</div><div class="card-body p-0">
+      <table class="table mb-0">
+        <thead class="table-light"><tr><th>Prioridad</th><th>SLA (h)</th><th class="text-end">Incidencias</th></tr></thead>
+        <tbody>
+          {% for f in por_prioridad %}
+            <tr><td>{{ badge_prioridad(f.prioridad) }}</td><td>{{ f.sla_horas or '—' }}</td><td class="text-end">{{ f.total }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100"><div class="card-header bg-white fw-semibold">Por técnico responsable</div><div class="card-body p-0">
+      <table class="table mb-0">
+        <thead class="table-light"><tr><th>Técnico</th><th class="text-end">En proceso</th><th class="text-end">Resueltas</th><th class="text-end">Cerradas</th><th class="text-end">Prom. horas</th></tr></thead>
+        <tbody>
+          {% for f in por_tecnico %}
+            <tr><td>{{ f.tecnico }}</td><td class="text-end">{{ f.en_proceso }}</td><td class="text-end">{{ f.resueltas }}</td>
+                <td class="text-end">{{ f.cerradas }}</td><td class="text-end">{{ f.horas_promedio if f.horas_promedio is not none else '—' }}</td></tr>
+          {% else %}<tr><td colspan="5" class="text-muted">Sin datos.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100"><div class="card-header bg-white fw-semibold">Por categoría</div><div class="card-body p-0">
+      <table class="table mb-0">
+        <thead class="table-light"><tr><th>Categoría</th><th class="text-end">Incidencias</th></tr></thead>
+        <tbody>
+          {% for f in por_categoria %}
+            <tr><td>{{ f.categoria }}</td><td class="text-end">{{ f.total }}</td></tr>
+          {% else %}<tr><td colspan="2" class="text-muted">Sin datos.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+</div>
+<p class="small text-muted mt-3">Datos calculados en el momento con consultas GROUP BY sobre la base de datos.</p>
+{% endblock %}

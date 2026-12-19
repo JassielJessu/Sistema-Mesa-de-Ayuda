@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Elegir rol{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="card shadow-sm mt-4">
+      <div class="card-body p-4">
+        <h1 class="h5 mb-3">¿Con qué rol desea trabajar?</h1>
+        <p class="text-muted small">Su usuario tiene más de un rol vigente. Puede cambiarlo luego desde el menú.</p>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="d-grid gap-2">
+            {% for rol in roles %}
+              <button class="btn btn-outline-primary" type="submit" name="rol" value="{{ rol }}">{{ NOMBRE_ROL[rol] }}</button>
+            {% endfor %}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% macro badge_estado(estado) -%}
+  {%- set etiqueta, color = ETIQUETA_ESTADO.get(estado, (estado, 'secondary')) -%}
+  <span class="badge bg-{{ color }}">{{ etiqueta }}</span>
+{%- endmacro %}
+
+{% macro badge_prioridad(prioridad) -%}
+  <span class="badge bg-{{ COLOR_PRIORIDAD.get(prioridad, 'secondary') }}">{{ prioridad }}</span>
+{%- endmacro %}
+
+{% macro csrf() -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro sin_datos(texto) -%}
+  <div class="text-center text-muted py-5 border rounded bg-white">
+    <i class="bi bi-inbox fs-1 d-block mb-2"></i>{{ texto }}
+  </div>
+{%- endmacro %}

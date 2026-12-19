@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge_estado, badge_prioridad, sin_datos %}
+{% block titulo %}Todas las incidencias{% endblock %}
+{% block contenido %}
+<h1 class="h4 mb-3"><i class="bi bi-collection"></i> Todas las incidencias</h1>
+<form method="get" class="row g-2 align-items-end bg-white border rounded p-3 mb-3">
+  <div class="col-md-3">
+    <label class="form-label small" for="estado">Estado</label>
+    <select class="form-select form-select-sm" id="estado" name="estado">
+      <option value="">Todos</option>
+      {% for e in estados %}
+        <option value="{{ e }}" {% if filtros.estado == e %}selected{% endif %}>{{ ETIQUETA_ESTADO[e][0] }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label small" for="tecnico_id">Técnico</label>
+    <select class="form-select form-select-sm" id="tecnico_id" name="tecnico_id">
+      <option value="">Todos</option>
+      {% for t in tecnicos %}
+        <option value="{{ t.id }}" {% if filtros.tecnico_id == t.id %}selected{% endif %}>{{ t.nombre_completo }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small" for="desde">Desde</label>
+    <input class="form-control form-control-sm" type="date" id="desde" name="desde" value="{{ filtros.desde or '' }}">
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small" for="hasta">Hasta</label>
+    <input class="form-control form-control-sm" type="date" id="hasta" name="hasta" value="{{ filtros.hasta or '' }}">
+  </div>
+  <div class="col-md-2 d-flex gap-2">
+    <button class="btn btn-sm btn-primary flex-fill" type="submit">Filtrar</button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('coordinador.todas_incidencias') }}">Limpiar</a>
+  </div>
+</form>
+{% if incidencias %}
+<div class="table-responsive bg-white border rounded">
+  <table class="table table-hover align-middle mb-0">
+    <thead class="table-light">
+      <tr><th>Ticket</th><th>Título</th><th>Solicitante</th><th>Técnico</th><th>Prioridad</th><th>Estado</th><th>Registrada</th></tr>
+    </thead>
+    <tbody>
+      {% for i in incidencias %}
+      <tr>
+        <td class="fw-semibold"><a href="{{ url_for('comun.detalle_incidencia', incidencia_id=i.id) }}">{{ i.ticket }}</a></td>
+        <td>{{ i.titulo }}</td>
+        <td>{{ i.solicitante }}</td>
+        <td>{{ i.tecnico or '—' }}</td>
+        <td>{{ badge_prioridad(i.prioridad) }}</td>
+        <td>{{ badge_estado(i.estado) }}</td>
+        <td>{{ i.fecha_registro|fecha }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="small text-muted mt-2">{{ incidencias|length }} incidencia(s).</p>
+{% else %}
+  {{ sin_datos('No hay incidencias con esos filtros.') }}
+{% endif %}
+{% endblock %}

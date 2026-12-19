@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge_estado, badge_prioridad, csrf, sin_datos %}
+{% block titulo %}Por asignar{% endblock %}
+{% block contenido %}
+<h1 class="h4 mb-1"><i class="bi bi-person-check"></i> Incidencias por asignar</h1>
+<p class="text-muted">Clasificadas o reabiertas, ordenadas por prioridad. Solo aparecen técnicos activos con rol vigente.</p>
+{% if incidencias %}
+<div class="table-responsive bg-white border rounded">
+  <table class="table align-middle mb-0">
+    <thead class="table-light">
+      <tr><th>Ticket</th><th>Título</th><th>Categoría</th><th>Prioridad</th><th>Estado</th><th style="min-width:300px">Asignar a</th></tr>
+    </thead>
+    <tbody>
+      {% for i in incidencias %}
+      <tr>
+        <td class="fw-semibold"><a href="{{ url_for('comun.detalle_incidencia', incidencia_id=i.id) }}">{{ i.ticket }}</a></td>
+        <td>{{ i.titulo }}<div class="small text-muted">{{ i.solicitante }}</div></td>
+        <td>{{ i.categoria }}</td>
+        <td>{{ badge_prioridad(i.prioridad) }}</td>
+        <td>{{ badge_estado(i.estado) }}</td>
+        <td>
+          <form method="post" action="{{ url_for('coordinador.asignar') }}" class="d-flex gap-2">
+            {{ csrf() }}
+            <input type="hidden" name="incidencia_id" value="{{ i.id }}">
+            <select name="tecnico_id" class="form-select form-select-sm" required aria-label="Técnico">
+              <option value="">Seleccione técnico…</option>
+              {% for t in tecnicos %}
+                <option value="{{ t.id }}">{{ t.nombre_completo }} ({{ t.carga }} abiertas)</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-primary" type="submit">Asignar</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  {{ sin_datos('No hay incidencias pendientes de asignar.') }}
+{% endif %}
+{% endblock %}

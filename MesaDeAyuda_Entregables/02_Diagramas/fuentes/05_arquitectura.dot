@@ -1,0 +1,38 @@
+// Arquitectura de 3 capas - Sistema de Mesa de Ayuda
+// Generar: dot -Tpng -Gdpi=200 05_arquitectura.dot -o ../05_arquitectura.png
+digraph Arquitectura {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.45, ranksep=0.55, pad=0.3, bgcolor=white, compound=true,
+         label=<<B>Arquitectura de 3 capas</B>>, labelloc=t, fontsize=15];
+  node  [fontname="DejaVu Sans", fontsize=10.5, shape=box, style="rounded,filled", fillcolor=white, color="#1f3a5f"];
+  edge  [fontname="DejaVu Sans", fontsize=9.5, color="#1f3a5f", penwidth=1.3];
+
+  subgraph cluster_presentacion {
+    label=<<B>1. Presentación</B><BR/><FONT POINT-SIZE="9">Navegador del usuario</FONT>>; style="rounded,filled"; fillcolor="#eef3fa"; color="#1f3a5f";
+    html [label="Plantillas HTML (Jinja2) + Bootstrap 5\nlogin · mis incidencias · nueva incidencia · detalle\nasignadas · por clasificar · por asignar · reportes"];
+  }
+
+  subgraph cluster_logica {
+    label=<<B>2. Lógica</B><BR/><FONT POINT-SIZE="9">Aplicación Flask (Python)</FONT>>; style="rounded,filled"; fillcolor="#fff6dd"; color="#1f3a5f";
+    rutas [label="routes/  (blueprints)\nauth · solicitante · tecnico\ncoordinador · comun"];
+    seguridad [label="seguridad.py\nsesión del servidor\n@requiere_rol + re-verificación\ndel rol vigente en BD"];
+    modelos [label="models/  (consultas SQL)\nincidencias · asignaciones\nsoluciones · usuarios\ncatalogos · reportes"];
+    db [label="db.py\npool de conexiones\nBEGIN … COMMIT / ROLLBACK\nset_config('app.usuario_id')"];
+    rutas -> seguridad [label=" cada petición", style=dashed];
+    rutas -> modelos;
+    modelos -> db;
+    {rank=same; rutas; seguridad;}
+    {rank=same; modelos; db;}
+  }
+
+  subgraph cluster_datos {
+    label=<<B>3. Datos</B><BR/><FONT POINT-SIZE="9">PostgreSQL 14+</FONT>>; style="rounded,filled"; fillcolor="#e3f4e8"; color="#1f3a5f";
+    tablas [label="12 tablas\nincidencias · asignaciones\nsoluciones · historial · ..."];
+    triggers [label="Triggers y funciones\ntransiciones de estado\nvalidación de asignación\nhistorial inmutable"];
+    vistas [label="Vistas\nv_incidencias\nv_roles_vigentes"];
+    triggers -> tablas [dir=both, style=dashed, arrowsize=0.7];
+    {rank=same; triggers; tablas; vistas;}
+  }
+
+  html -> rutas [label="  petición HTTP GET / POST (formularios + CSRF)\l  respuesta: HTML renderizado + mensajes flash\l", dir=both, lhead=cluster_logica];
+  db -> triggers [label="SQL parametrizado\n(psycopg2)", lhead=cluster_datos];
+}
